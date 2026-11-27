@@ -30,12 +30,29 @@ struct SettingsView: View {
     @State private var exportURL: URL?
     @State private var showShareSheet = false
     @State private var showStartSuiviConfirm = false
+    @State private var notifsActualites: Bool = NewsNotifier.estActive
 
     init(usage: AppUsage = .suivi) {
         self.usage = usage
     }
 
     private var isSuivi: Bool { usage == .suivi }
+
+    /// Allumer le réglage demande d'abord la permission système. Un refus le
+    /// rééteint : laisser l'interrupteur allumé promettrait des notifications
+    /// qu'iOS ne laissera jamais passer, et la famille attendrait pour rien.
+    private func reglerNotifsActualites(_ active: Bool) async {
+        if active {
+            let centre = UNUserNotificationCenter.current()
+            let accorde = (try? await centre.requestAuthorization(options: [.alert, .sound])) ?? false
+            guard accorde else {
+                notifsActualites = false
+                NewsNotifier.estActive = false
+                return
+            }
+        }
+        NewsNotifier.estActive = active
+    }
 
     var body: some View {
         // Organisation : ce que l'utilisateur consulte le plus souvent en
@@ -113,6 +130,28 @@ struct SettingsView: View {
                 deviceRoleSection
             } else {
                 startSuiviSection
+            }
+
+            // ── ACTUALITÉS (dans les deux usages : l'app s'ouvre à tous, et
+            //    quelqu'un qui ne s'en sert que pour suivre l'association ne
+            //    doit pas avoir à entrer dans « Suivi & rappels » pour régler
+            //    ça — cette sous-page n'existe même pas en découverte.)
+            Section {
+                Toggle(isOn: Binding(
+                    get: { notifsActualites },
+                    set: { nouvelle in
+                        notifsActualites = nouvelle
+                        Task { await reglerNotifsActualites(nouvelle) }
+                    }
+                )) {
+                    AFSRRowLabel(title: "Nouvelles actualités",
+                                 systemImage: "newspaper.fill",
+                                 color: .afsrPurple)
+                }
+            } header: {
+                Text("Actualités")
+            } footer: {
+                Text("Votre téléphone regarde de temps en temps si l'AFSR a publié quelque chose, et vous prévient. Rien n'est envoyé à l'association : c'est le même appel que lorsque vous ouvrez l'onglet Actualités. iOS choisit seul la fréquence de ces vérifications, et peut n'en accorder aucune.")
             }
 
             // ── APPARENCE (dans les deux usages)

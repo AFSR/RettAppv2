@@ -23,6 +23,11 @@ final class RettAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         // Enregistrement pour les silent push CloudKit. Ne demande PAS de
         // permission utilisateur — `content-available` est invisible.
         application.registerForRemoteNotifications()
+        // Ici et nulle part ailleurs : iOS exige que tous les gestionnaires de
+        // tâches de fond soient enregistrés avant la fin du lancement, et
+        // lève une exception pour un enregistrement tardif.
+        NewsNotifier.enregistrerLaTache()
+        NewsNotifier.planifier()
         return true
     }
 

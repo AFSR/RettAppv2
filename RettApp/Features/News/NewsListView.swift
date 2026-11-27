@@ -59,6 +59,12 @@ struct NewsListView: View {
         }
         .refreshable { await viewModel.refresh() }
         .task { if viewModel.articles.isEmpty { await viewModel.refresh() } }
+        // Ce qui est à l'écran n'a plus à être annoncé : sans ça, ouvrir cet
+        // onglet puis fermer l'app déclencherait une notification pour
+        // l'article qu'on vient de lire.
+        .onChange(of: viewModel.articles) { _, articles in
+            NewsNotifier.marquerCommeVues(articles)
+        }
     }
 
     private func errorBanner(_ message: String) -> some View {
