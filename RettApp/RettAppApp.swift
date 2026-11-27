@@ -122,6 +122,10 @@ struct RettAppApp: App {
                         syncService.initialCloudCheckDone = true
                     }
 
+                    // Donné une fois ici : c'est ce qui permet à toute écriture
+                    // locale de planifier son propre envoi, au lieu de dépendre
+                    // des quelques écrans qui pensaient à le demander.
+                    syncService.mainContext = sharedModelContainer.mainContext
                     await syncService.refreshAccountStatus()
                     // Invitation arrivée avant que cette vue n'existe — le
                     // lien AirDrop touché app fermée. Traitée ici, et AVANT

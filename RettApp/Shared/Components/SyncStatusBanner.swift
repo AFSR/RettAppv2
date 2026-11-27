@@ -1,17 +1,20 @@
 import SwiftUI
 import SwiftData
 
-/// Bandeau global signalant à l'utilisateur qu'une synchro CloudKit est en
-/// erreur ou qu'il reste des écritures locales non poussées vers le nuage.
+/// Bandeau global, pour les ennuis de synchronisation **qui durent**.
 ///
-/// Design :
-/// - Rouge quand le service est en `.error(...)` — même sémantique que le
-///   bandeau d'update, on le veut visible sans être bloquant.
-/// - Orange quand tout est OK mais le buffer contient encore des écritures
-///   (ex. device offline, resté en local, seront poussées dès que possible).
-/// - Rien quand tout est vert et le buffer est vide.
+/// Il lisait `pendingWriteCount > 0` et `syncState == .error`, c'est-à-dire
+/// l'état instantané : il s'allumait en orange dès qu'une crise était notée,
+/// le temps que le cycle différé parte, et en rouge au moindre trou de
+/// réseau. Il était donc là en permanence, et une alerte permanente n'alerte
+/// plus de rien — pire, elle inquiétait des familles dont tout fonctionnait.
 ///
-/// L'utilisateur peut tap pour forcer une resynchro immédiate.
+/// La décision de parler ou de se taire n'appartient plus à la vue : elle est
+/// prise par `CloudKitSyncService.alerteSync`, qui attend que l'attente ou la
+/// série d'échecs dépasse son délai de grâce. La vue se contente de la mettre
+/// en forme.
+///
+/// L'utilisateur peut taper « Réessayer » pour forcer un cycle immédiat.
 struct SyncStatusBanner: View {
     @Environment(CloudKitSyncService.self) private var sync
     @Environment(\.modelContext) private var modelContext
@@ -81,24 +84,39 @@ struct SyncStatusBanner: View {
     }
 
     private var currentState: BannerState? {
-        if case .error(let msg) = sync.syncState {
+        switch sync.alerteSync {
+        case nil:
+            return nil
+
+        case .ecrituresBloquees(let nombre, let depuis):
+            return BannerState(
+                icon: "arrow.triangle.2.circlepath.icloud",
+                title: nombre == 1 ? "1 modification pas encore partie" : "\(nombre) modifications pas encore parties",
+                // La durée plutôt qu'une promesse : « elles partiront dès que
+                // la connexion sera stable » se répétait identique au bout
+                // d'une heure, sans jamais dire que ça n'arrivait pas.
+                detail: "En attente depuis \(Self.duree(depuis)). Elles ne sont que sur cet appareil.",
+                gradientColors: [Color(uiColor: .systemOrange), Color(uiColor: .systemOrange).opacity(0.85)]
+            )
+
+        case .synchroEnPanne(let message):
             return BannerState(
                 icon: "exclamationmark.triangle.fill",
                 title: "Synchro iCloud en échec",
-                detail: msg,
+                detail: message,
                 gradientColors: [Color(uiColor: .systemRed), Color(uiColor: .systemRed).opacity(0.8)]
             )
         }
-        let pending = sync.pendingWriteCount
-        if pending > 0 && sync.role != .none {
-            return BannerState(
-                icon: "arrow.triangle.2.circlepath.icloud",
-                title: pending == 1 ? "1 modification en attente" : "\(pending) modifications en attente",
-                detail: "Elles partiront dès que la connexion sera stable.",
-                gradientColors: [Color(uiColor: .systemOrange), Color(uiColor: .systemOrange).opacity(0.85)]
-            )
-        }
-        return nil
+    }
+
+    /// « 5 minutes », « 2 heures » — l'unité suffit, la précision n'apprend rien.
+    private static func duree(_ depuis: Date) -> String {
+        let f = DateComponentsFormatter()
+        f.unitsStyle = .full
+        f.allowedUnits = [.day, .hour, .minute]
+        f.maximumUnitCount = 1
+        f.calendar?.locale = Locale(identifier: "fr_FR")
+        return f.string(from: depuis, to: Date()) ?? "un moment"
     }
 
     private struct BannerState {
