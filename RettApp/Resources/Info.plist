@@ -87,6 +87,14 @@
         <string>remote-notification</string>
     </array>
 
+    <!-- Identifiant de la tâche qui relit les actualités de l'AFSR en
+         arrière-plan. Sans cette déclaration, BGTaskScheduler.register lève
+         au lancement : l'app ne démarre plus du tout. -->
+    <key>BGTaskSchedulerPermittedIdentifiers</key>
+    <array>
+        <string>fr.afsr.RettApp.news.refresh</string>
+    </array>
+
     <key>NSAppTransportSecurity</key>
     <dict>
         <key>NSAllowsArbitraryLoads</key>

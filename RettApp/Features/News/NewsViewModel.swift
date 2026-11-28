@@ -7,25 +7,13 @@ final class NewsViewModel {
     var isLoading: Bool = false
     var errorMessage: String?
 
-    private let session: URLSession
-    private let cache: URLCache
-
-    init() {
-        self.cache = URLCache(memoryCapacity: 10 * 1024 * 1024, diskCapacity: 50 * 1024 * 1024, directory: nil)
-        let config = URLSessionConfiguration.default
-        config.urlCache = self.cache
-        config.requestCachePolicy = .useProtocolCachePolicy
-        config.timeoutIntervalForRequest = 15
-        self.session = URLSession(configuration: config)
-    }
-
     func refresh() async {
         await MainActor.run {
             self.isLoading = true
             self.errorMessage = nil
         }
         do {
-            let fresh = try await fetchArticles()
+            let fresh = try await NewsAPI.articles()
             await MainActor.run {
                 self.articles = fresh
                 self.isLoading = false
@@ -37,8 +25,30 @@ final class NewsViewModel {
             }
         }
     }
+}
 
-    private func fetchArticles() async throws -> [NewsArticle] {
+/// L'appel réseau des actualités, sorti du view model.
+///
+/// Il y était enfermé, donc hors d'atteinte de la vérification de fond, qui
+/// n'a pas de vue. Le recopier aurait créé deux chemins à maintenir, et une
+/// divergence silencieuse le jour où le site change de tri ou de collection —
+/// la liste resterait juste à l'écran et fausse en notification.
+enum NewsAPI {
+
+    /// Une session à part, avec son propre cache : la vérification de fond
+    /// dispose de quelques secondes seulement, et doit pouvoir répondre
+    /// « rien de neuf » sans retélécharger ce qu'elle a déjà vu.
+    private static let session: URLSession = {
+        let config = URLSessionConfiguration.default
+        config.urlCache = URLCache(memoryCapacity: 10 * 1024 * 1024,
+                                   diskCapacity: 50 * 1024 * 1024,
+                                   directory: nil)
+        config.requestCachePolicy = .useProtocolCachePolicy
+        config.timeoutIntervalForRequest = 15
+        return URLSession(configuration: config)
+    }()
+
+    static func articles(limite: Int = 20) async throws -> [NewsArticle] {
         let path = "collections/\(APIConfig.newsCollection)/entries"
         var components = URLComponents(
             url: APIConfig.baseURL.appendingPathComponent(path),
@@ -46,7 +56,7 @@ final class NewsViewModel {
         )
         components?.queryItems = [
             URLQueryItem(name: "sort", value: "-date"),
-            URLQueryItem(name: "limit", value: "20")
+            URLQueryItem(name: "limit", value: String(limite))
         ]
         guard let url = components?.url else { throw APIError.invalidURL }
 

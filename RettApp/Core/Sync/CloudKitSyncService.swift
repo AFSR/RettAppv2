@@ -79,6 +79,9 @@ final class CloudKitSyncService {
             guard role != oldValue else { return }
             UserDefaults.standard.set(role.rawValue, forKey: Self.roleKey)
             Self.log.info("rôle: \(oldValue.rawValue, privacy: .public) → \(self.role.rawValue, privacy: .public)")
+            // Sans partage, rien ne pousse : une file d'attente n'y est pas
+            // une anomalie et le bandeau n'a rien à dire.
+            reevalueAlerte()
         }
     }
 
@@ -91,6 +94,57 @@ final class CloudKitSyncService {
     /// d'être poussées vers CloudKit. Alimenté par une notification postée par
     /// le store à chaque mutation → l'UI (bandeau) se rafraîchit sans polling.
     var pendingWriteCount: Int = 0
+
+    /// Ce que le bandeau de synchronisation doit dire, ou `nil` pour se taire.
+    ///
+    /// Le bandeau lisait auparavant `pendingWriteCount > 0`. Il s'allumait donc
+    /// à chaque note prise, le temps que le cycle différé parte — c'est-à-dire
+    /// en permanence. Une alerte toujours présente n'alerte plus de rien, et
+    /// celle-ci inquiétait des familles dont la synchronisation fonctionnait.
+    ///
+    /// Les deux cas ne se valent pas et ne méritent pas la même patience :
+    /// des écritures qui ne partent pas sont des données qui n'existent que
+    /// sur cet appareil, tandis qu'un cycle qui échoue sans rien en attente
+    /// veut seulement dire qu'on ne reçoit plus ce que l'autre parent note.
+    private(set) var alerteSync: AlerteSync?
+
+    enum AlerteSync: Equatable {
+        /// Des écritures locales ne partent plus depuis assez longtemps pour
+        /// que ce ne soit plus de la latence.
+        case ecrituresBloquees(nombre: Int, depuis: Date)
+        /// Les cycles échouent d'affilée depuis longtemps.
+        case synchroEnPanne(message: String)
+    }
+
+    /// Deux minutes avant d'alerter sur des écritures en attente. Le cycle
+    /// différé le plus lent part dix secondes après l'écriture
+    /// (`SyncPriority.relaxed`), et un cycle sur un réseau médiocre tient
+    /// largement dans ce qui reste.
+    static let delaiDeGraceEcritures: TimeInterval = 2 * 60
+
+    /// Un quart d'heure avant d'alerter sur des échecs répétés. Un métro, un
+    /// ascenseur, iCloud qui tousse : ça se répare tout seul et ça n'a pas à
+    /// inquiéter quelqu'un dont l'enfant fait des crises.
+    static let delaiDeGraceEchecs: TimeInterval = 15 * 60
+
+    /// Depuis quand quelque chose attend d'être poussé. `nil` buffer vide.
+    private var enAttenteDepuis: Date?
+    /// Depuis quand les cycles échouent d'affilée. `nil` dès qu'un passe.
+    private var enEchecDepuis: Date?
+    /// Réveil qui relit l'état une fois le délai de grâce écoulé — sans lui,
+    /// rien ne changerait à l'instant où l'attente devient anormale, et le
+    /// bandeau n'apparaîtrait qu'au prochain événement.
+    private var veilleAlerte: Task<Void, Never>?
+
+    /// Le contexte principal, posé au lancement par `RettAppApp`.
+    ///
+    /// Il sert à ce que **toute** écriture locale planifie son propre envoi.
+    /// Avant, seuls cinq écrans appelaient `scheduleSync` : les suppressions
+    /// depuis le journal, l'import du cahier, les symptômes et le reste
+    /// restaient en file jusqu'au prochain passage au premier plan. Le
+    /// bandeau avait donc raison de s'allumer — personne n'avait demandé
+    /// l'envoi.
+    var mainContext: ModelContext?
 
     /// Vrai une fois que le premier cycle refresh + pull du lancement est
     /// terminé (ou son watchdog écoulé). `RootView` s'en sert pour NE PAS
@@ -169,8 +223,77 @@ final class CloudKitSyncService {
         ) { [weak self] note in
             let count = note.userInfo?["count"] as? Int ?? PendingWriteStore.shared.pendingCount
             Task { @MainActor in
-                self?.pendingWriteCount = count
+                guard let self else { return }
+                self.pendingWriteCount = count
+                self.reevalueAlerte()
+                // Toute écriture planifie son envoi, ici et non dans chaque
+                // écran : c'est le seul endroit que traversent réellement
+                // toutes les écritures, puisque `saveTouching` les y dépose.
+                //
+                // On ne touche pas à un envoi déjà planifié : une crise est
+                // programmée à 0,5 s, et replanifier ici la ferait retomber
+                // au délai ordinaire de 3 s.
+                if count > 0, self.pendingSyncTask == nil, let contexte = self.mainContext {
+                    self.scheduleSync(context: contexte)
+                }
             }
+        }
+        // Au lancement, un buffer non vide n'est pas une anomalie : le cycle
+        // de lancement n'a pas encore eu sa chance. Le compte à rebours part
+        // donc de maintenant.
+        if pendingWriteCount > 0 { enAttenteDepuis = Date() }
+    }
+
+    // MARK: - Alerte de synchronisation
+
+    /// Relit l'état et décide si le bandeau doit parler, maintenant ou plus tard.
+    private func reevalueAlerte() {
+        veilleAlerte?.cancel()
+        veilleAlerte = nil
+
+        guard role != .none else {
+            enAttenteDepuis = nil
+            enEchecDepuis = nil
+            alerteSync = nil
+            return
+        }
+
+        if pendingWriteCount > 0 {
+            if enAttenteDepuis == nil { enAttenteDepuis = Date() }
+        } else {
+            enAttenteDepuis = nil
+        }
+
+        let maintenant = Date()
+        var prochainReveil: TimeInterval?
+
+        if let depuis = enAttenteDepuis {
+            let age = maintenant.timeIntervalSince(depuis)
+            if age >= Self.delaiDeGraceEcritures {
+                alerteSync = .ecrituresBloquees(nombre: pendingWriteCount, depuis: depuis)
+                return
+            }
+            prochainReveil = Self.delaiDeGraceEcritures - age
+        }
+
+        if let depuis = enEchecDepuis {
+            let age = maintenant.timeIntervalSince(depuis)
+            if age >= Self.delaiDeGraceEchecs {
+                alerteSync = .synchroEnPanne(
+                    message: lastErrorMessage ?? "La synchronisation iCloud ne répond pas."
+                )
+                return
+            }
+            prochainReveil = min(prochainReveil ?? .greatestFiniteMagnitude,
+                                 Self.delaiDeGraceEchecs - age)
+        }
+
+        alerteSync = nil
+        guard let reste = prochainReveil, reste > 0 else { return }
+        veilleAlerte = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(reste * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            self?.reevalueAlerte()
         }
     }
 
@@ -1808,6 +1931,10 @@ final class CloudKitSyncService {
             try? await Task.sleep(nanoseconds: UInt64(max(0, delay) * 1_000_000_000))
             guard !Task.isCancelled, let self else { return }
             await self.performCycle(context: context, reason: "scheduleSync(\(priority))")
+            // Remis à nil une fois le cycle fini : c'est ce qui permet à
+            // l'observateur du buffer de savoir qu'aucun envoi n'est planifié,
+            // et donc de ne pas écraser une planification urgente en cours.
+            self.pendingSyncTask = nil
         }
     }
 
@@ -1847,6 +1974,17 @@ final class CloudKitSyncService {
         } catch {
             Self.log.error("[\(reason)] gate KO : \(error.localizedDescription)")
         }
+        // Un cycle qui passe referme la série d'échecs ; sinon on date son
+        // début. Ce n'est pas l'échec qui alerte, c'est sa durée : sans cette
+        // distinction, un trou de réseau de trente secondes allumait un
+        // bandeau rouge « Synchro iCloud en échec » chez une famille dont
+        // tout marchait.
+        if case .error = syncState {
+            if enEchecDepuis == nil { enEchecDepuis = Date() }
+        } else {
+            enEchecDepuis = nil
+        }
+        reevalueAlerte()
     }
 
     /// Pull immédiat best-effort (appelé typiquement au foreground de l'app).
