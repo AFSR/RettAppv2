@@ -2,6 +2,7 @@ import SwiftUI
 
 struct NewsListView: View {
     @State private var viewModel = NewsViewModel()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
@@ -58,7 +59,15 @@ struct NewsListView: View {
             }
         }
         .refreshable { await viewModel.refresh() }
-        .task { if viewModel.articles.isEmpty { await viewModel.refresh() } }
+        .task { await viewModel.refreshIfStale() }
+        // Revenir dans l'application est le moment où l'on s'attend à voir du
+        // neuf. Sans cela, l'onglet reste sur ce qu'il avait lu au premier
+        // affichage : iOS garde une app suspendue des jours durant, et rien
+        // d'autre ne redemandait la liste.
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { await viewModel.refreshIfStale() }
+        }
         // Ce qui est à l'écran n'a plus à être annoncé : sans ça, ouvrir cet
         // onglet puis fermer l'app déclencherait une notification pour
         // l'article qu'on vient de lire.
