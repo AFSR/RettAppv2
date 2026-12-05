@@ -13,7 +13,7 @@ antérieur.
 
 ---
 
-# Version suivante — travaux du 14 au 15 novembre 2026
+# Version suivante — travaux du 14 au 28 novembre 2026
 
 **Avant de coller ceci, deux vérifications.**
 
@@ -29,18 +29,22 @@ antérieur.
 
 ## Français
 
-*1 683 caractères sur 4 000*
+*2 205 caractères sur 4 000*
 
 ```
 Le Bilan sait maintenant croiser votre journal avec les crises et les symptômes. La carte « Facteurs associés » regarde les trois derniers mois et vous dit, en toutes lettres, ce qui va souvent ensemble : le sommeil de la veille, l'hydratation, les repas, le transit, la dose prévue d'un traitement. Elle se tait tant qu'elle n'a pas de quoi conclure, et chaque phrase rappelle qu'un lien n'est pas une cause — on ne modifie jamais un traitement sans son médecin. Un écran d'aide explique ce qu'elle compare, et ce qu'on ne peut pas en conclure.
 
 Vous choisissez désormais quels graphiques le Bilan affiche, et dans quel ordre.
 
+Si vous le demandez, l'application vous prévient quand l'AFSR publie une actualité. Le réglage est dans Réglages → Actualités, et il reste éteint tant que vous ne l'allumez pas. C'est votre téléphone qui va lire la liste de lui-même : l'association ne tient aucune liste d'appareils à prévenir.
+
 Le journal accueille le suivi des selles et des urines, reporté jusqu'au cahier de suivi de l'école et au compte rendu pour le médecin.
 
 Vous pouvez supprimer une entrée directement depuis le journal : comme les crises et les médicaments, elle part en corbeille et reste récupérable trente jours.
 
 Entre parents, le partage se lit enfin des deux côtés. Chaque entrée porte le prénom de celui qui l'a notée, et le parent invité voit qu'il reçoit bien les données de l'autre. Une invitation acceptée alors que l'application était fermée ne se perd plus.
+
+Le bandeau orange « modifications en attente » ne s'affiche plus pendant que la synchronisation est simplement en train de se faire. Il n'apparaît que lorsqu'elle est réellement bloquée, et dit alors depuis combien de temps.
 
 Changer le dosage d'un traitement en cours propose d'arrêter l'ancien plan et d'en créer un nouveau, pour que le changement reste daté — et comparable.
 
@@ -51,18 +55,22 @@ Le rapport de diagnostic du partage ne contient plus aucun lien d'invitation : i
 
 ## Anglais
 
-*1 582 caractères sur 4 000*
+*1 985 caractères sur 4 000*
 
 ```
 The overview can now cross-reference your journal with seizures and symptoms. The "Associated factors" card looks at the last three months and tells you in plain words what tends to go together: the previous night's sleep, hydration, meals, bowel and bladder, a treatment's planned dose. It stays silent until it has enough to say anything, and every sentence is a reminder that a link is not a cause — never change a treatment without your doctor. A help screen explains what it compares, and what you cannot conclude from it.
 
 You now choose which charts the overview shows, and in what order.
 
+If you ask for it, the app tells you when the AFSR publishes a news item. The setting is under Settings → News, and it stays off until you turn it on. Your phone reads the list itself: the association keeps no list of devices to notify.
+
 The journal gains bowel and bladder tracking, carried through to the school follow-up booklet and to the report for your doctor.
 
 You can delete an entry straight from the journal: like seizures and medications, it goes to the bin and stays recoverable for thirty days.
 
 Between parents, sharing finally reads the same from both sides. Each entry carries the first name of whoever recorded it, and the invited parent can see they are receiving the other's data. An invitation accepted while the app was closed is no longer lost.
+
+The orange "pending changes" banner no longer shows while syncing is simply under way. It appears only when syncing is genuinely stuck, and then says for how long.
 
 Changing the dose of an ongoing treatment now offers to stop the old plan and start a new one, so the change stays dated — and comparable.
 
@@ -73,18 +81,22 @@ The sharing diagnostic report no longer contains any invitation link: it can be 
 
 ## Portugais (Brésil)
 
-*1 588 caractères sur 4 000*
+*2 050 caractères sur 4 000*
 
 ```
 O balanço agora cruza o seu diário com as crises e os sintomas. O cartão «Fatores associados» analisa os últimos três meses e diz, por extenso, o que costuma aparecer junto: o sono da véspera, a hidratação, as refeições, o trânsito intestinal, a dose prevista de um tratamento. Ele fica em silêncio enquanto não tiver com que concluir, e cada frase lembra que uma relação não é uma causa — nunca altere um tratamento sem o seu médico. Uma tela de ajuda explica o que ele compara, e o que não se pode concluir.
 
 Agora você escolhe quais gráficos o balanço mostra, e em que ordem.
 
+Se você pedir, o aplicativo avisa quando a AFSR publica uma notícia. A opção fica em Ajustes → Notícias e permanece desligada enquanto você não a ligar. É o seu telefone que lê a lista por conta própria: a associação não mantém nenhuma lista de aparelhos a avisar.
+
 O diário recebe o acompanhamento das fezes e da urina, levado até o caderno de acompanhamento da escola e o relatório para o médico.
 
 Você pode excluir um registro direto do diário: como as crises e os medicamentos, ele vai para a lixeira e fica recuperável por trinta dias.
 
 Entre os pais, o compartilhamento enfim se lê dos dois lados. Cada registro traz o primeiro nome de quem o anotou, e o pai convidado vê que está mesmo recebendo os dados do outro. Um convite aceito com o aplicativo fechado não se perde mais.
+
+O aviso laranja de «modificações pendentes» não aparece mais enquanto a sincronização está simplesmente em andamento. Ele só surge quando ela está realmente travada, e então diz há quanto tempo.
 
 Alterar a dose de um tratamento em curso passa a propor encerrar o plano antigo e criar um novo, para que a mudança fique datada — e comparável.
 

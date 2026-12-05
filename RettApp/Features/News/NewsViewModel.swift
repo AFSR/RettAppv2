@@ -7,6 +7,32 @@ final class NewsViewModel {
     var isLoading: Bool = false
     var errorMessage: String?
 
+    /// Dernier chargement **réussi**. Un échec ne l'avance pas, sinon une
+    /// panne de réseau de dix secondes gèlerait la liste pour un quart d'heure.
+    private(set) var dernierChargement: Date?
+
+    /// Un quart d'heure. Les actualités de l'association ne sont pas un fil
+    /// continu, et la requête est petite : ce délai ne sert qu'à éviter de
+    /// relire à chaque aller-retour entre deux onglets.
+    static let fraicheur: TimeInterval = 15 * 60
+
+    /// Recharge si la liste a vieilli — ou si elle n'a jamais été chargée.
+    ///
+    /// C'est ce que la vue appelle, et non `refresh()`. Elle gardait
+    /// auparavant `if viewModel.articles.isEmpty`, ce qui voulait dire : une
+    /// fois la liste obtenue, plus jamais. Le `@State` du view model vit aussi
+    /// longtemps que l'onglet, donc aussi longtemps que l'application en
+    /// mémoire — et iOS garde une app suspendue pendant des jours. Une famille
+    /// qui ne force jamais la fermeture et ne tire pas la liste vers le bas
+    /// voyait les mêmes actualités toute la semaine.
+    func refreshIfStale() async {
+        if let dernier = dernierChargement,
+           Date().timeIntervalSince(dernier) < Self.fraicheur {
+            return
+        }
+        await refresh()
+    }
+
     func refresh() async {
         await MainActor.run {
             self.isLoading = true
@@ -16,6 +42,7 @@ final class NewsViewModel {
             let fresh = try await NewsAPI.articles()
             await MainActor.run {
                 self.articles = fresh
+                self.dernierChargement = Date()
                 self.isLoading = false
             }
         } catch {
